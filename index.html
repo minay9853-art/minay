@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>المنتجات</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Cairo", sans-serif;
+      background: #111;
+      color: #eee;
+    }
+    header {
+      text-align: center;
+      padding: 15px;
+      font-size: 24px;
+      background: #191919;
+      border-bottom: 1px solid #333;
+    }
+    .container {
+      max-width: 600px;
+      margin: 30px auto;
+      background: #1a1a1a;
+      padding: 20px;
+      border-radius: 10px;
+    }
+    input, button {
+      width: 100%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 6px;
+      border: none;
+      font-size: 15px;
+    }
+    input {
+      background: #222;
+      color: #fff;
+    }
+    button {
+      background: #5a4ce6;
+      color: #fff;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+
+    .item {
+      background: #222;
+      padding: 12px;
+      border-radius: 6px;
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .item button { width: auto; padding: 6px 10px; margin-left: 5px; }
+
+    /* رسائل (مودال) */
+    .modal-bg {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.7);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 999;
+    }
+    .modal {
+      background: #1e1e1e;
+      padding: 20px;
+      border-radius: 10px;
+      width: 300px;
+      text-align: center;
+      border: 1px solid #333;
+    }
+    .modal button {
+      width: 45%;
+      margin: 10px 5px 0;
+    }
+  </style>
+</head>
+<body>
+
+<header>منتجيات</header>
+
+<div class="container">
+  <h3>إضافة منتج</h3>
+  <input type="text" id="title" placeholder="اسم المنتج" />
+  <input type="text" id="price" placeholder="السعر" />
+  <button onclick="addItem()">إضافة</button>
+
+  <h3>المنتجات</h3>
+  <div id="items"></div>
+</div>
+
+<!-- نافذة التأكيد -->
+<div class="modal-bg" id="confirmBox">
+  <div class="modal">
+    <p id="confirmMessage">هل أنت متأكد؟</p>
+    <button id="yesBtn" style="background:#c0392b">نعم</button>
+    <button onclick="closeConfirm()">إلغاء</button>
+  </div>
+</div>
+
+<!-- نافذة النجاح -->
+<div class="modal-bg" id="successBox">
+  <div class="modal">
+    <p id="successMessage"></p>
+    <button onclick="closeSuccess()">حسناً</button>
+  </div>
+</div>
+
+<script>
+const client = supabase.createClient(
+  "https://xsrayapdsufueoejejkw.supabase.co",
+  "sb_publishable_ee7Hd5UIdobo0od7g6q0yQ_Ia61WaMW"
+);
+
+/* -----------------[ رسائل المودال ]------------------ */
+function showConfirm(message, onYes) {
+  document.getElementById("confirmMessage").innerText = message;
+  document.getElementById("confirmBox").style.display = "flex";
+
+  document.getElementById("yesBtn").onclick = function () {
+    closeConfirm();
+    onYes();
+  };
+}
+function closeConfirm() {
+  document.getElementById("confirmBox").style.display = "none";
+}
+
+function showSuccess(message) {
+  document.getElementById("successMessage").innerText = message;
+  document.getElementById("successBox").style.display = "flex";
+}
+function closeSuccess() {
+  document.getElementById("successBox").style.display = "none";
+}
+
+/* -----------------[ CRUD ]------------------ */
+
+async function fetchItems() {
+  const { data, error } = await client.from("products").select();
+  if (error) return console.error(error);
+
+  const container = document.getElementById("items");
+  container.innerHTML = "";
+
+  data.forEach(item => {
+    const div = document.createElement("div");
+    div.className = "item";
+    div.innerHTML = `
+      <span>${item.title} - ${item.price}ج</span>
+      <div>
+        <button onclick="updateItem(${item.id})">تعديل</button>
+        <button onclick="confirmDelete(${item.id})" style="background:#c0392b">حذف</button>
+      </div>`;
+    container.appendChild(div);
+  });
+}
+
+async function addItem() {
+  const title = document.getElementById("title").value;
+  const price = document.getElementById("price").value;
+
+  if (!title || !price)
+    return showSuccess("من فضلك أكمل البيانات");
+
+  await client.from("products").insert({ title, price });
+
+  // امسح الحقول
+  document.getElementById("title").value = "";
+  document.getElementById("price").value = "";
+
+  showSuccess("تم إضافة المنتج بنجاح!");
+  fetchItems();
+}
+
+function confirmDelete(id) {
+  showConfirm("هل تريد حذف هذا المنتج؟", () => deleteItem(id));
+}
+
+async function deleteItem(id) {
+  await client.from("products").delete().eq("id", id);
+  showSuccess("تم حذف المنتج!");
+  fetchItems();
+}
+
+async function updateItem(id) {
+  const newTitle = prompt("الاسم الجديد:");
+  const newPrice = prompt("السعر الجديد:");
+  if (!newTitle || !newPrice) return;
+
+  await client.from("products").update({ title: newTitle, price: newPrice }).eq("id", id);
+  showSuccess("تم تعديل المنتج!");
+  fetchItems();
+}
+
+fetchItems();
+</script>
+
+</body>
+</html>
